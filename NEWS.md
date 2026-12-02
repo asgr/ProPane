@@ -23,6 +23,14 @@
 
 ## Infrastructure
 
+- **Dropped the `asgr/imager@test_v4` pin from `DESCRIPTION` and the CI
+  workflow.** `test_v4` has merged to `master` (now 1.1.1, vendoring CImg
+  4.0.7 as a patch set), so the bare `github::asgr/imager` installs the
+  accumulate-then-normalise scatter the tight forward gate needs. Verified
+  locally: the full suite (388 assertions) passes against master 1.1.1 with
+  every warp digest bit-identical to the fixture. The `CImg.h` probe in
+  `test-propaneWarp.R` stays, so a wrong build is still reported as such.
+
 - New `tests/testthat/test-propaneGenWCS.R`: longitude-invariance regression
   (the bundled field rigidly shifted onto the seam must give identical
   CRVAL2/pixscale/NAXIS/CRPIX and circularly-shifted CRVAL1, and the returned
