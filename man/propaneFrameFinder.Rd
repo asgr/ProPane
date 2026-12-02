@@ -63,7 +63,7 @@ List; required. List of the input \code{Rfits_image} or \code{Rfits_pointer} obj
 Character/numeric scalar; the alignment of the image. If character then can be the direction which is up, i.e. 'North', 'East', 'South', 'West', or 'get'. If 'get' then it will determine the average rotation of all the target images. If numeric then it specifies the manual rotation to apply. This is the vector of North with respect to y-axis up clockwise (so -> is 90, i.e. East is up).
 }
   \item{CRVAL1}{
-Numeric scalar; FITS header CRVAL1 for the CTYPE1 projection system. This is the RA in degrees at the location of \option{NAXIS1}/2. This should be chosen to be near the centre of the target projection (i.e. the average RA of the frames to be overlaid). If not provided this will be estimated from the provided data.
+Numeric scalar; FITS header CRVAL1 for the CTYPE1 projection system. This is the RA in degrees at the location of \option{NAXIS1}/2. This should be chosen to be near the centre of the target projection (i.e. the average RA of the frames to be overlaid). If not provided this will be estimated from the provided data, correctly handling fields that straddle the RA 0/360 boundary.
 }
   \item{CRVAL2}{
 Numeric scalar; FITS header CRVAL2 for the CTYPE2 projection system. This is the Dec in degrees at the location of \option{NAXIS2}/2. This should be chosen to be near the centre of the target projection (i.e. the average Dec of the frames to be overlaid). If not provided this will be estimated from the provided data.
@@ -113,6 +113,8 @@ Other arguments to pass to \code{\link{Rfits_key_scan}}.
 }
 \details{
 At the simplest level this function uses \code{\link{Rfits_key_scan}} to get useful information about target FITS files. It then uses \code{\link{coordmatchsing}} to find frame centres that are within the circle specified by \option{RAcen}, \option{Deccen} and \option{rad} and trims the output of \code{\link{Rfits_key_scan}} to just these frames. Optionally it can then plot the coverage.
+
+\code{propaneGenWCS} treats RA as a circular coordinate when estimating the target extent, so fields straddling the RA 0/360 boundary are handled correctly. Inputs spanning 180 degrees or more of RA cannot be represented by a single TAN (gnomonic) projection and will raise an informative error: either subset the inputs to one contiguous region, or use an all-sky projection (e.g. \option{CTYPE1} = 'RA---CAR', \option{CTYPE2} = 'DEC--CAR') with manual \option{CRVAL}/\option{NAXIS}/\option{CRPIX}.
 }
 \value{
 For \code{propaneFrameFinder} the output is the trimmed output of \code{\link{Rfits_key_scan}} plus a separation column (sep) in units of \option{radunit}.

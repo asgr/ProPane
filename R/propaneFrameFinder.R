@@ -112,9 +112,33 @@ propaneGenWCS = function(filelist = NULL, dirlist = NULL, image_list = NULL, rot
                         get_pixscale = TRUE,
                         ...)
 
+  # RA is circular, so raw min/max/midpoints of scanned RA values are wrong for
+  # any footprint that straddles the 0/360 seam: the WAVES-wide RMS tiles near
+  # RA 0 gave CRVAL1 = (0.43 + 359.57)/2 = 180 (the opposite side of the sky,
+  # where TAN projection is undefined) and NAXIS1 from diff(range(...)) with
+  # min > max, i.e. a negative pixel count. The fix is to pick a reference
+  # longitude and re-express every RA relative to it before doing linear
+  # arithmetic. Unwrapping each value to within 180 deg of the reference is
+  # exact for any footprint narrower than 180 deg in RA, and leaves non-seam
+  # fields untouched to machine precision (adding then subtracting the same
+  # reference cancels for values already near it).
+  RA_ref = info$centre_RA[1]
+  if(is.na(RA_ref)){RA_ref = 0}
+  .unwrap = function(ra){(ra - RA_ref + 180) %% 360 - 180 + RA_ref}
+
+  RA_u = .unwrap(c(info$min_RA, info$max_RA))
+  RA_span = diff(range(RA_u, na.rm = TRUE))
+
+  # A TAN (gnomonic) target cannot represent points 90 deg or more from its
+  # tangent point, so refuse early and informatively rather than dying in
+  # wcss2p with 'invalid for gnomonic projection' after building a header.
+  if(is.finite(RA_span) && RA_span >= 180 && grepl('TAN', CTYPE1)){
+    stop('Input frames span ', round(RA_span, 1), ' deg of RA: too wide for a single TAN projection. Subset the inputs to one contiguous region, or use an all-sky projection (e.g. CTYPE1 = "RA---CAR", CTYPE2 = "DEC--CAR") with manual CRVAL/NAXIS/CRPIX.')
+  }
+
   manual = TRUE #don't do final adjustment if NAXIS and CRPIX input is fully manual
   if(is.null(CRVAL1)){
-    CRVAL1 = (min(info$min_RA) + max(info$max_RA))/2
+    CRVAL1 = ((min(RA_u, na.rm = TRUE) + max(RA_u, na.rm = TRUE))/2) %% 360
   }
   if(is.null(CRVAL2)){
     CRVAL2 = (min(info$min_Dec) + max(info$max_Dec))/2
@@ -123,7 +147,8 @@ propaneGenWCS = function(filelist = NULL, dirlist = NULL, image_list = NULL, rot
     pixscale = min(info$pixscale)
   }
   if(is.null(NAXIS1)){
-    NAXIS1 = ceiling(3600*diff(range(info$min_RA, info$max_RA)) * cos(max(abs(info$min_Dec), abs(info$max_Dec))*pi/180)/pixscale)
+    # RA_span is seam-safe (see above); the cos() factor stays worst-case.
+    NAXIS1 = ceiling(3600*RA_span * cos(max(abs(info$min_Dec), abs(info$max_Dec))*pi/180)/pixscale)
     manual = FALSE
   }
   if(is.null(NAXIS2)){

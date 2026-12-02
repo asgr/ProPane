@@ -1,3 +1,35 @@
+# ProPane 1.12.6
+
+## Correctness
+
+- **`propaneGenWCS()` failed for any footprint straddling the RA 0/360
+  boundary, even a small one.** Found on the WAVES-wide RMS tiles
+  (`rmsmaps/d1m4/`): a 153-tile subset spanning RA 358–2 deg produced
+  `CRVAL1 = (0.43 + 359.57)/2 = 180` — the opposite side of the sky, where the
+  TAN projection of these frames is undefined — and `NAXIS` from
+  `diff(range(min_RA, max_RA))` with min > max, i.e. `-Inf` pixels. The run
+  then died inside `wcss2p` with `invalid for gnomonic projection` *after*
+  printing a full-looking header. RA extents are now unwrapped about a
+  reference longitude before any linear arithmetic, so the same subset
+  returns CRVAL1 = 0 and a sane 1047 x 573 WCS. Non-seam outputs are
+  unchanged to machine precision (verified `all.equal` against 1.12.5 on the
+  bundled stack frames).
+
+- **`propaneGenWCS()` now refuses footprints spanning >= 180 deg of RA with
+  an informative error** when the target is TAN, instead of the opaque
+  wcslib failure above. The full 1268-tile WAVES-wide set (full RA coverage)
+  triggers this; the message suggests subsetting or a CAR all-sky projection
+  with manual CRVAL/NAXIS/CRPIX.
+
+## Infrastructure
+
+- New `tests/testthat/test-propaneGenWCS.R`: longitude-invariance regression
+  (the bundled field rigidly shifted onto the seam must give identical
+  CRVAL2/pixscale/NAXIS/CRPIX and circularly-shifted CRVAL1, and the returned
+  WCS must contain every input corner), plus the over-hemisphere refusal.
+  Fixtures are built in memory via `image_list`; no files written, no
+  foreach, ~4 s.
+
 # ProPane 1.12.5
 
 ## Infrastructure
